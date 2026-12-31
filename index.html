@@ -283,8 +283,11 @@ function downloadDriverSlip(){
  if(!tx.length&&!trips.length)return toast('Belum ada data driver pada bulan ini.');
  const total=type=>tx.filter(t=>t.type===type).reduce((a,t)=>a+(Number(t.amount)||0),0);
  const income=total('income'),deduction=total('deduction'),cashout=total('cashout');
- const section=(title,type,sum)=>!tx.some(t=>t.type===type)?'':`<h2>${title}</h2><table><thead><tr><th class="d">Tanggal</th><th class="k">Kategori</th><th>Keterangan</th><th class="n">Nominal</th></tr></thead><tbody>${tx.filter(t=>t.type===type).map(t=>`<tr><td>${safe(dateFmt(t.date))}</td><td>${safe(t.category||'-')}</td><td>${safe(t.description||'-')}</td><td class="n">${safe(rupiah(t.amount))}</td></tr>`).join('')}<tr class="sum"><td colspan="3">Total ${title}</td><td class="n">${safe(rupiah(sum))}</td></tr></tbody></table>`;
- const tripRows=trips.map(j=>`<tr><td>${safe(dateFmt(j.date))}</td><td>${safe(j.unit||'-')}</td><td>${safe(j.job||'-')}</td><td>${safe(j.user||'-')}</td><td>${safe(j.destinations||'-')}</td><td>${safe(j.duration||'-')}</td></tr>`).join('')||'<tr><td colspan="6">Tidak ada perjalanan</td></tr>';
+ const premiTx=new Map(tx.filter(t=>t.type==='income').map(t=>[t.id,t]));
+ const merged=new Set();let premiTotal=0;
+ const premiCell=j=>{const t=premiTx.get('premi_'+j.id);if(!t)return '-';merged.add(t.id);premiTotal+=Number(t.amount)||0;return safe(rupiah(t.amount))+(t.customDesc&&t.description?'<br><small>'+safe(t.description)+'</small>':'')};
+ const section=(title,type,sum)=>!tx.some(t=>t.type===type&&!merged.has(t.id))?'':`<h2>${title}</h2><table><thead><tr><th class="d">Tanggal</th><th class="k">Kategori</th><th>Keterangan</th><th class="n">Nominal</th></tr></thead><tbody>${tx.filter(t=>t.type===type&&!merged.has(t.id)).map(t=>`<tr><td>${safe(dateFmt(t.date))}</td><td>${safe(t.category||'-')}</td><td>${safe(t.description||'-')}</td><td class="n">${safe(rupiah(t.amount))}</td></tr>`).join('')}<tr class="sum"><td colspan="3">Total ${title}</td><td class="n">${safe(rupiah(sum))}</td></tr></tbody></table>`;
+ const tripRows=trips.map(j=>`<tr><td>${safe(dateFmt(j.date))}</td><td>${safe(j.unit||'-')}</td><td>${safe(j.job||'-')}</td><td>${safe(j.user||'-')}</td><td>${safe(j.destinations||'-')}</td><td>${safe(j.duration||'-')}</td><td class="n">${premiCell(j)}</td></tr>`).join('')||'<tr><td colspan="7">Tidak ada perjalanan</td></tr>';
  const period=new Date(month+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
  const w=window.open('','_blank');
  if(!w)return toast('Izinkan pop-up browser untuk membuat PDF.');
@@ -296,9 +299,10 @@ header{display:flex;justify-content:space-between;border-bottom:4px solid #8f153
 .net{display:flex;justify-content:space-between;background:#8f1530;color:#fff;padding:12px;margin-top:16px;font-size:16px;font-weight:bold}
 </style></head><body><header><div><h1>KHAI RENTCAR</h1>KHAI GROUP</div><div style="text-align:right"><b>SLIP PENDAPATAN DRIVER</b><br>Periode: ${safe(period)}</div></header>
 <div class="info"><div>Nama: <b>${safe(name)}</b><br>ID: ${safe(d.username||'-')}</div><div style="text-align:right">Jumlah perjalanan: <b>${trips.length}</b><br>Dicetak: ${safe(new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}))}</div></div>
-${section('Pendapatan','income',income)}${section('Potongan','deduction',deduction)}${section('Cashout','cashout',cashout)}
+<h2>Rincian Perjalanan &amp; Premi</h2><table><thead><tr><th class="d">Tanggal</th><th>Unit</th><th>Job</th><th>User</th><th>Tujuan</th><th>Durasi</th><th class="n">Premi</th></tr></thead><tbody>${tripRows}<tr class="sum"><td colspan="6">Total Premi</td><td class="n">${safe(rupiah(premiTotal))}</td></tr></tbody></table>
+${section('Pendapatan Lain','income',income-premiTotal)}${section('Potongan','deduction',deduction)}${section('Cashout','cashout',cashout)}
+<p style="text-align:right;margin:12px 0 0">Total Pendapatan: <b>${safe(rupiah(income))}</b> · Potongan: <b>${safe(rupiah(deduction))}</b> · Cashout: <b>${safe(rupiah(cashout))}</b></p>
 <div class="net"><span>NETPAY</span><span>${safe(rupiah(income-deduction-cashout))}</span></div>
-<h2>Rincian Perjalanan</h2><table><thead><tr><th class="d">Tanggal</th><th>Unit</th><th>Job</th><th>User</th><th>Tujuan</th><th>Durasi</th></tr></thead><tbody>${tripRows}</tbody></table>
 <script>window.onload=()=>{const b=document.body,z=Math.max(.65,Math.min(1,1000/b.scrollHeight));b.style.width=(186/z)+'mm';b.style.zoom=z;window.print()}<\/script></body></html>`);
  w.document.close();
 }
